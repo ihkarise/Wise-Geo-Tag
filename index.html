@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
+<meta name="theme-color" content="#0B2C4D"/>
+<title>Wise GeoTag</title>
+
+<!-- ════════ LOGO SLOTS 1–5 — browser / home-screen / PWA icons ════════
+     Replace the files in /assets — same filenames, same pixel sizes —
+     and every icon across browsers, iOS and Android updates automatically. -->
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/>
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon-180.png"/>
+<link rel="manifest" href="manifest.json"/>
+
+<!-- ════════ LOGO SLOT 9 — social share preview (WhatsApp / iMessage / Slack / Twitter) ════════ -->
+<meta property="og:title" content="Wise GeoTag"/>
+<meta property="og:description" content="Geo-tag photos and videos for Wise Homeopathy, Kottayam."/>
+<meta property="og:image" content="assets/og-image-1200x630.png"/>
+<meta name="twitter:card" content="summary_large_image"/>
+
+<link rel="preconnect" href="https://cdn.jsdelivr.net"/>
+<script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js"></script>
+<style>
+/* ══════════════════════════════════════════════════════════════════
+   WISE GEOTAG · blue + red theme (WiseAitechs palette, colours only)
+   Apple-clean canvas · transitions.dev patterns T2/T3/T4/T6/T7/T9
+   ══════════════════════════════════════════════════════════════════ */
+:root{
+  /* ── palette: blue + red (Navy #0B2C4D & Red #E53935) ── */
+  --blue-900:#0B2C4D;          /* brand navy — structure & headings   */
+  --blue:#1257CC;              /* interactive blue                     */
+  --blue-press:#0E47A8;
+  --blue-tint:rgba(18,87,204,.10);
+  --red:#E53935;               /* brand red — accents & keywords       */
+  --red-press:#C62F2B;
+  --red-tint:rgba(229,57,53,.10);
+  /* ── neutrals (cool, Apple light) ── */
+  --bg:#F1F4FA;
+  --surface:#FFFFFF;
+  --surface-2:#F6F8FC;
+  --ink:#0B1B2E;
+  --ink-2:#5A6B7E;
+  --ink-3:#9AA8B8;
+  --line:#E3E9F1;
+  --green:#34C759;
+  --radius:22px; --radius-sm:14px;
+  --shadow:0 1px 3px rgba(11,27,46,.06),0 10px 30px rgba(11,27,46,.06);
+  --shadow-lg:0 6px 16px rgba(11,27,46,.10),0 30px 60px rgba(11,27,46,.14);
+  /* motion (transitions.dev curves) */
+  --ease:cubic-bezier(0.22,1,0.36,1);
+  --ease-spring:cubic-bezier(0.34,1.45,0.64,1);
+
+  /* transition tokens */
+  --t4-dur:200ms; --t4-y:8px; --t4-blur:2px;
+  --t6-open:250ms; --t6-close:150ms; --t6-scale:.96;
+  --t7-open:400ms; --t7-close:320ms; --t7-y:60%; --t7-blur:3px;
+  --t9-dur:220ms; --t9-blur:2px; --t9-start:.4;
+  --t2-dur:480ms; --t2-stagger:60ms;
+  --t3-pos:260ms; --t3-scale:480ms;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Segoe UI',system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;min-height:100vh;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.08s!important;}}
+
+/* ════════ LOGIN ════════ */
+.login{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;overflow:hidden;}
+.login::before,.login::after{content:'';position:absolute;border-radius:50%;filter:blur(70px);opacity:.5;animation:drift 14s var(--ease) infinite alternate;}
+.login::before{width:380px;height:380px;background:var(--blue);top:-90px;left:-90px;}
+.login::after{width:360px;height:360px;background:var(--red);bottom:-90px;right:-90px;animation-delay:-7s;}
+@keyframes drift{to{transform:translate(40px,30px) scale(1.1);}}
+.login-card{
+  position:relative;width:100%;max-width:370px;background:rgba(255,255,255,.72);
+  backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);
+  border:.5px solid rgba(255,255,255,.6);border-radius:30px;padding:42px 32px 30px;
+  box-shadow:var(--shadow-lg);text-align:center;animation:rise 480ms var(--ease) both;
+}
+.login-logo{
+  width:68px;height:68px;border-radius:20px;margin:0 auto 22px;overflow:hidden;
+  box-shadow:0 10px 24px rgba(18,87,204,.35);
+}
+.login-logo img{width:100%;height:100%;object-fit:cover;display:block;}
+.wordmark{font-size:25px;font-weight:800;letter-spacing:-.02em;}
+.wordmark .b{color:var(--blue-900);} .wordmark .r{color:var(--red);}
+.login-card p{color:var(--ink-2);font-size:14px;margin:8px 0 26px;}
+.pin{width:100%;text-align:center;font-size:26px;letter-spacing:.45em;padding:16px;border:none;
+  background:rgba(255,255,255,.7);border-radius:var(--radius-sm);color:var(--ink);outline:2px solid transparent;
+  transition:outline-color 150ms var(--ease),background 150ms var(--ease);font-variant-numeric:tabular-nums;}
+.pin:focus{outline-color:var(--blue);background:#fff;}
+.login-err{color:var(--red);font-size:13px;min-height:18px;margin-top:12px;font-weight:500;}
+
+/* ════════ APP SHELL ════════ */
+.app{display:none;max-width:760px;margin:0 auto;padding:0 16px 96px;}
+.app.show{display:block;animation:fade 320ms var(--ease) both;}
+.topbar{position:sticky;top:0;z-index:30;margin:0 -16px 4px;padding:14px 0 0;
+  background:rgba(241,244,250,.78);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:.5px solid var(--line);}
+.topbar-row{display:flex;align-items:center;gap:12px;padding:0 16px;}
+.badge{width:36px;height:36px;border-radius:10px;flex-shrink:0;overflow:hidden;}
+.badge img{width:100%;height:100%;object-fit:cover;display:block;}
+.t-title{font-size:17px;font-weight:700;letter-spacing:-.01em;}
+.t-title .r{color:var(--red);}
+.t-sub{font-size:11.5px;color:var(--ink-2);margin-top:1px;}
+.lock{margin-left:auto;border:none;background:var(--surface);width:38px;height:38px;border-radius:50%;
+  cursor:pointer;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;
+  transition:transform 140ms var(--ease);color:var(--blue-900);}
+.lock:active{transform:scale(.9);}
+
+/* segmented control with sliding indicator */
+.seg{position:relative;display:flex;background:#E6EAF2;border-radius:12px;padding:3px;margin:14px 16px 6px;}
+.seg-ind{position:absolute;top:3px;bottom:3px;border-radius:9px;background:var(--surface);
+  box-shadow:0 1px 4px rgba(11,27,46,.14);transition:transform 280ms var(--ease),width 280ms var(--ease);z-index:1;}
+.seg button{flex:1;z-index:2;border:none;background:transparent;cursor:pointer;font-family:inherit;
+  font-size:12.5px;font-weight:600;padding:8px 4px;border-radius:9px;color:var(--ink-2);
+  transition:color 200ms var(--ease);}
+.seg button.on{color:var(--blue-900);}
+
+/* ════════ PANELS (page slide T8-style) ════════ */
+.panel{display:none;}
+.panel.active{display:block;animation:slidein 240ms var(--ease) both;}
+@keyframes slidein{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+.label{font-size:12px;font-weight:700;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em;margin:24px 4px 8px;}
+.label .r{color:var(--red);}
+.card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
+.card+.card{margin-top:14px;}
+.card-pad{padding:18px;}
+
+.row{display:flex;align-items:center;gap:14px;padding:15px 18px;border-bottom:.5px solid var(--line);}
+.row:last-child{border-bottom:none;}
+.row-main{flex:1;min-width:0;}
+.row-title{font-size:15px;font-weight:600;}
+.row-sub{font-size:12.5px;color:var(--ink-2);margin-top:2px;line-height:1.35;}
+.pill{font-size:11px;font-weight:700;color:var(--blue);background:var(--blue-tint);padding:3px 9px;border-radius:20px;}
+.pill.r{color:var(--red);background:var(--red-tint);}
+
+/* profile select rows */
+.prow{cursor:pointer;transition:background 160ms var(--ease);}
+.prow:active{background:var(--surface-2);}
+.radio{width:23px;height:23px;border-radius:50%;border:2px solid var(--ink-3);flex-shrink:0;position:relative;
+  transition:border-color 180ms var(--ease);}
+.prow.sel .radio{border-color:var(--blue);}
+.prow.sel .radio::after{content:'';position:absolute;inset:3px;border-radius:50%;
+  background:linear-gradient(135deg,var(--blue),var(--red));animation:pop 240ms var(--ease-spring) both;}
+
+/* drop zone */
+.drop{border:2px dashed var(--line);border-radius:var(--radius);background:var(--surface);padding:34px 20px;
+  text-align:center;cursor:pointer;position:relative;transition:border-color 200ms var(--ease),background 200ms var(--ease);}
+.drop:active{background:var(--surface-2);}
+.drop.over{border-color:var(--blue);background:var(--blue-tint);}
+.drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.drop-ico{width:56px;height:56px;border-radius:17px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;
+  font-size:26px;background:linear-gradient(135deg,var(--blue-tint),var(--red-tint));}
+.drop h3{font-size:15.5px;font-weight:700;}
+.drop p{font-size:12.5px;color:var(--ink-2);margin-top:4px;}
+
+/* file grid + tiles (T3 badge pop) */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px;margin-top:14px;}
+.tile{border-radius:15px;overflow:hidden;background:var(--surface-2);box-shadow:var(--shadow);position:relative;
+  animation:pop 300ms var(--ease) both;}
+.tile img{width:100%;height:78px;object-fit:cover;display:block;}
+.tile .vid{width:100%;height:78px;display:flex;align-items:center;justify-content:center;background:var(--blue-900);font-size:26px;color:#fff;}
+.tile-foot{padding:6px 8px;}
+.tile-name{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tbadge{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:#fff;transform:scale(0);opacity:0;filter:blur(var(--t3-blur));}
+.tbadge.show{transform:scale(1);opacity:1;filter:blur(0);
+  transition:transform var(--t3-scale) var(--ease-spring),opacity var(--t3-pos) ease,filter var(--t3-pos) ease;}
+.tbadge.ok{background:var(--green);} .tbadge.err{background:var(--red);} .tbadge.busy{background:rgba(11,27,46,.6);}
+
+/* fields */
+.field{padding:14px 18px;border-bottom:.5px solid var(--line);}
+.field:last-child{border-bottom:none;}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:6px;}
+.field input,.field textarea{width:100%;border:none;background:transparent;color:var(--ink);font-family:inherit;font-size:15px;outline:none;resize:none;}
+.field textarea{min-height:78px;line-height:1.5;}
+.two{display:grid;grid-template-columns:1fr 1fr;}
+.two .field{border-right:.5px solid var(--line);}
+.two .field:nth-child(2n){border-right:none;}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;}
+.chip{font-size:13px;font-weight:600;padding:8px 14px;border-radius:11px;background:var(--surface-2);
+  border:.5px solid var(--line);cursor:pointer;color:var(--ink);transition:all 160ms var(--ease);}
+.chip:active{transform:scale(.95);}
+.chip.on{background:var(--blue);color:#fff;border-color:var(--blue);}
+
+/* iOS toggle */
+.tg{width:51px;height:31px;border-radius:31px;background:#D9DEE8;position:relative;cursor:pointer;flex-shrink:0;transition:background 220ms var(--ease);}
+.tg.on{background:var(--green);}
+.tg::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;background:#fff;border-radius:50%;
+  box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform 220ms var(--ease);}
+.tg.on::after{transform:translateX(20px);}
+
+/* buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;font-family:inherit;font-size:16px;font-weight:700;
+  padding:15px 22px;border:none;border-radius:15px;cursor:pointer;
+  transition:transform 130ms var(--ease),background 160ms var(--ease),opacity 160ms;}
+.btn-primary{background:var(--blue);color:#fff;box-shadow:0 6px 18px rgba(18,87,204,.28);}
+.btn-primary:active{transform:scale(.985);background:var(--blue-press);}
+.btn-secondary{background:var(--surface);color:var(--blue);box-shadow:var(--shadow);}
+.btn-secondary:active{transform:scale(.985);}
+.btn-ghost{background:transparent;color:var(--blue);}
+.btn-danger{color:var(--red);}
+.btn-sm{font-size:14px;padding:9px 14px;width:auto;}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important;}
+.cta{position:sticky;bottom:14px;margin-top:20px;z-index:20;}
+.cta .btn+.btn{margin-top:10px;}
+
+/* T4 button text swap */
+.t4{position:relative;display:inline-block;}
+.t4 .t4t{display:block;transition:opacity var(--t4-dur) ease,filter var(--t4-dur) ease,transform var(--t4-dur) ease;}
+.t4 .t4b{position:absolute;inset:0;opacity:0;filter:blur(var(--t4-blur));transform:translateY(var(--t4-y));}
+.t4[data-s="b"] .t4a{opacity:0;filter:blur(var(--t4-blur));transform:translateY(calc(-1 * var(--t4-y)));}
+.t4[data-s="b"] .t4b{opacity:1;filter:blur(0);transform:translateY(0);}
+
+/* progress + T2 number pop */
+.prog{height:7px;border-radius:7px;background:var(--line);overflow:hidden;margin:6px 0 8px;}
+.prog>i{display:block;height:100%;width:0;border-radius:7px;background:linear-gradient(90deg,var(--blue),var(--red));transition:width 300ms var(--ease);}
+.prog-num{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums;font-weight:600;}
+.t2d{display:inline-block;animation:t2 var(--t2-dur) var(--ease-spring) both;}
+@keyframes t2{from{opacity:0;transform:translateY(8px);filter:blur(2px);}to{opacity:1;transform:none;filter:blur(0);}}
+
+/* notes */
+.note{font-size:13.5px;padding:12px 16px;border-radius:13px;margin-top:14px;line-height:1.5;}
+.note.ok{background:rgba(52,199,89,.12);color:#1f7a37;}
+.note.bad{background:var(--red-tint);color:var(--red-press);}
+.note.info{background:var(--blue-tint);color:var(--blue-press);}
+
+/* verify rows */
+.kv{display:flex;gap:12px;padding:13px 18px;border-bottom:.5px solid var(--line);font-size:13.5px;}
+.kv:last-child{border-bottom:none;}
+.kv .k{font-weight:700;color:var(--ink-2);min-width:120px;flex-shrink:0;}
+.kv .v{word-break:break-word;}
+.kv .v.gps{color:var(--blue);font-weight:700;}
+.kv a{color:var(--red);font-weight:700;text-decoration:none;}
+
+.hint{font-size:12px;color:var(--ink-3);margin:8px 4px 0;line-height:1.5;}
+.hidden{display:none!important;}
+
+/* T7 bottom sheet + T6 overlay */
+.scrim{position:fixed;inset:0;background:rgba(11,27,46,.36);z-index:60;display:flex;align-items:flex-end;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity var(--t6-close) ease;}
+.scrim.show{opacity:1;pointer-events:auto;transition:opacity var(--t6-open) var(--ease);}
+.sheet{width:100%;max-width:520px;background:var(--surface);border-radius:26px 26px 0 0;padding:8px 0 26px;max-height:90vh;overflow-y:auto;
+  transform:translateY(var(--t7-y));opacity:0;filter:blur(var(--t7-blur));
+  transition:transform var(--t7-close) ease,opacity var(--t7-close) ease,filter var(--t7-close) ease;}
+.scrim.show .sheet{transform:translateY(0);opacity:1;filter:blur(0);
+  transition:transform var(--t7-open) var(--ease),opacity var(--t7-open) var(--ease),filter var(--t7-open) var(--ease);}
+.grip{width:40px;height:5px;border-radius:5px;background:var(--ink-3);margin:8px auto 4px;}
+.sheet-head{display:flex;align-items:center;padding:10px 16px 14px;}
+.sheet-head h2{font-size:18px;font-weight:700;flex:1;}
+.sheet-head h2 .r{color:var(--red);}
+
+/* stagger */
+.stagger>*{animation:pop 300ms var(--ease) both;}
+.stagger>*:nth-child(1){animation-delay:0ms;}
+.stagger>*:nth-child(2){animation-delay:45ms;}
+.stagger>*:nth-child(3){animation-delay:90ms;}
+.stagger>*:nth-child(4){animation-delay:135ms;}
+.stagger>*:nth-child(5){animation-delay:180ms;}
+.stagger>*:nth-child(6){animation-delay:225ms;}
+
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.98);}to{opacity:1;transform:none;}}
+@keyframes fade{from{opacity:0;}to{opacity:1;}}
+@keyframes pop{from{opacity:0;transform:scale(.93);}to{opacity:1;transform:scale(1);}}
+
+@media (hover:hover) and (pointer:fine){
+  .chip:hover{border-color:var(--ink-3);}
+  .btn-primary:hover{background:var(--blue-press);}
+  .lock:hover{color:var(--blue);}
+}
+</style>
+</head>
+<body>
+
+<!-- ════════ LOGIN ════════ -->
+<div class="login" id="login">
+  <div class="login-card">
+    <div class="login-logo"><img src="assets/logo-login-256.png" alt="Wise GeoTag"/></div>
+    <div class="wordmark"><span class="b">Wise</span> <span class="r">GeoTag</span></div>
+    <p>Enter your PIN to continue</p>
+    <input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••" maxlength="12"
+           onkeydown="if(event.key==='Enter')doLogin()"/>
+    <div class="login-err" id="login-err"></div>
+    <button class="btn btn-primary" style="margin-top:8px" id="login-btn" onclick="doLogin()">
+      <span class="t4" id="login-t4" data-s="a"><span class="t4t t4a">Unlock</span><span class="t4t t4b">Checking…</span></span>
+    </button>
+  </div>
+</div>
+
+<!-- ════════ APP ════════ -->
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="topbar-row">
+      <div class="badge"><img src="assets/logo-topbar-144.png" alt="Wise GeoTag"/></div>
+      <div>
+        <div class="t-title">Wise <span class="r">GeoTag</span></div>
+        <div class="t-sub">Wise Homeopathy · Kottayam</div>
+      </div>
+      <button class="lock" title="Lock" onclick="lock()">🔒</button>
+    </div>
+    <div class="seg" id="seg">
+      <div class="seg-ind" id="seg-ind"></div>
+      <button class="on" data-p="tag"      onclick="goPanel('tag',this)">Tag</button>
+      <button         data-p="profiles" onclick="goPanel('profiles',this)">Locations</button>
+      <button         data-p="verify"   onclick="goPanel('verify',this)">Verify</button>
+      <button         data-p="settings" onclick="goPanel('settings',this)">Settings</button>
+    </div>
+  </div>
+
+  <!-- TAG -->
+  <div class="panel active" id="panel-tag">
+    <div class="label">Geo-tag system</div>
+    <div class="card"><div id="picker" class="stagger"></div></div>
+    <div class="card hidden" id="sel-detail" style="margin-top:12px">
+      <div class="row" style="border-bottom:.5px solid var(--line)">
+        <div class="row-main"><div class="row-title">Selected system details</div><div class="row-sub">This is what will be embedded</div></div>
+        <button class="btn btn-ghost btn-sm" onclick="editSelected()">Edit</button>
+      </div>
+      <div id="sd-body"></div>
+    </div>
+    <div class="hint">Each system is a saved location with its own GPS, address and keywords. Pick one to tag with, or add a new system any time.</div>
+
+    <div class="label">Files</div>
+    <div class="drop" id="drop" ondragover="dzOver(event)" ondragleave="dzLeave()" ondrop="dzDrop(event)">
+      <input type="file" id="files" accept="image/jpeg,image/jpg,image/png,video/mp4,.mp4" multiple onchange="addFiles(this.files)"/>
+      <div class="drop-ico">📸</div>
+      <h3>Add photos or videos</h3>
+      <p>JPG · PNG · MP4 — drag in or tap to browse</p>
+    </div>
+    <div id="summary" class="hidden">
+      <div style="display:flex;align-items:center;gap:10px;margin:14px 4px 0;">
+        <span id="fcount" style="font-size:13px;font-weight:600;color:var(--ink-2);"></span>
+        <button class="btn btn-ghost btn-sm btn-danger" style="margin-left:auto" onclick="clearFiles()">Clear</button>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="label">Save options</div>
+    <div class="card">
+      <div class="field">
+        <label>Rename downloaded files</label>
+        <input type="text" id="rename" placeholder="e.g. WiseHomeo_Kottayam (blank = keep original)"/>
+      </div>
+      <div class="row">
+        <div class="row-main"><div class="row-title">Number the files</div><div class="row-sub">Adds _001, _002 … to the name</div></div>
+        <div class="tg on" id="tg-num" onclick="tog(this)"></div>
+      </div>
+      <div class="row">
+        <div class="row-main"><div class="row-title">Resize images</div><div class="row-sub">Optional — change output resolution</div></div>
+        <div class="tg" id="tg-resize" onclick="tog(this);syncResize()"></div>
+      </div>
+      <div class="field hidden" id="resize-opts">
+        <label>Output size</label>
+        <div class="chips" id="resize-chips">
+          <div class="chip on" data-scale="1"    onclick="pick(this,'resize-chips')">Original</div>
+          <div class="chip"    data-scale="0.75" onclick="pick(this,'resize-chips')">75%</div>
+          <div class="chip"    data-scale="0.5"  onclick="pick(this,'resize-chips')">50%</div>
+          <div class="chip"    data-w="1080"     onclick="pick(this,'resize-chips')">1080px</div>
+          <div class="chip"    data-w="1920"     onclick="pick(this,'resize-chips')">1920px</div>
+        </div>
+        <div class="hint">Higher = sharper, larger file. Lower = smaller, faster web upload.</div>
+      </div>
+    </div>
+
+    <div id="ratio-block" class="hidden">
+      <div class="label">Reframe / aspect ratio <span class="r">· beta</span></div>
+      <div class="card card-pad">
+        <div class="row" style="padding:0 0 14px"><div class="row-main">
+          <div class="row-title">Target ratio</div>
+          <div class="row-sub">Generates a ready prompt for Nano Banana or ChatGPT</div></div></div>
+        <div class="chips" id="ratio-chips" style="margin-top:14px">
+          <div class="chip on" data-r="1:1"  onclick="pick(this,'ratio-chips')">1:1</div>
+          <div class="chip"    data-r="4:5"  onclick="pick(this,'ratio-chips')">4:5</div>
+          <div class="chip"    data-r="16:9" onclick="pick(this,'ratio-chips')">16:9</div>
+          <div class="chip"    data-r="9:16" onclick="pick(this,'ratio-chips')">9:16</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" style="margin-top:14px" onclick="copyRatio()">Copy reframe prompt</button>
+        <div class="hint">Free version copies a prompt. A future version can reframe in-app with an image API key.</div>
+      </div>
+    </div>
+
+    <div id="prog-card" class="card card-pad hidden" style="margin-top:18px">
+      <div class="prog"><i id="bar"></i></div>
+      <div class="prog-num" id="num">0 / 0</div>
+    </div>
+    <div id="note"></div>
+
+    <div class="cta">
+      <button class="btn btn-primary" id="tag-btn" onclick="runTag()">
+        <span class="t4" id="tag-t4" data-s="a"><span class="t4t t4a">Tag &amp; download</span><span class="t4t t4b">Working…</span></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- PROFILES -->
+  <div class="panel" id="panel-profiles">
+    <div class="label">Saved locations</div>
+    <div class="card"><div id="plist" class="stagger"></div></div>
+    <div class="cta">
+      <button class="btn btn-primary" onclick="openProfile()">Add a location</button>
+      <button class="btn btn-secondary" onclick="loadProfiles()">Refresh from sheet</button>
+    </div>
+    <div class="hint">Stored in your Google Sheet. Edits here sync to the sheet; sheet edits show here on refresh.</div>
+  </div>
+
+  <!-- VERIFY -->
+  <div class="panel" id="panel-verify">
+    <div class="label">Check embedded metadata</div>
+    <div class="drop" id="vdrop" ondragover="dzOver(event,'vdrop')" ondragleave="dzLeave('vdrop')" ondrop="dzDropV(event)">
+      <input type="file" id="vfile" accept="image/jpeg,image/jpg,image/png,video/mp4,.mp4" onchange="if(this.files[0])verify(this.files[0])"/>
+      <div class="drop-ico">🔍</div>
+      <h3>Drop a tagged file</h3>
+      <p>Reads back the GPS, keywords and metadata inside</p>
+    </div>
+    <div id="vload" class="note info hidden">Reading metadata…</div>
+    <div class="card hidden" id="vres" style="margin-top:14px"><div id="vrows"></div></div>
+    <div class="hint">Windows Explorer doesn't show MP4 GPS (©xyz). This confirms it's really embedded. Google Photos, Apple Photos and ExifTool also read it.</div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="panel" id="panel-settings">
+    <div class="card card-pad" style="text-align:center;padding:24px 18px;">
+      <img src="assets/logo-wordmark-600x160.png" alt="Wise GeoTag" style="height:34px;width:auto;"/>
+    </div>
+    <div class="label">Display</div>
+    <div class="card">
+      <div class="row">
+        <div class="row-main"><div class="row-title">Show reframe / aspect-ratio tools</div><div class="row-sub">Beta. Adds the prompt generator to the Tag screen</div></div>
+        <div class="tg" id="tg-ratio" onclick="tog(this);syncRatio()"></div>
+      </div>
+    </div>
+    <div class="label">Future <span class="r">· coming soon</span></div>
+    <div class="card">
+      <div class="row"><div class="row-main"><div class="row-title">In-app reframing</div><div class="row-sub">Reframe inside the app with an image-API key</div></div><span class="pill r">Soon</span></div>
+      <div class="field" style="opacity:.5;pointer-events:none"><label>Image API key</label><input type="text" placeholder="Available in a future version" disabled/></div>
+    </div>
+    <div class="label">Data</div>
+    <div class="card">
+      <div class="row"><div class="row-main"><div class="row-title">Reload locations</div><div class="row-sub">Pull the latest data your team added</div></div>
+        <button class="btn btn-secondary btn-sm" onclick="loadProfiles()">Reload</button></div>
+      <div class="row"><div class="row-main"><div class="row-title">Privacy</div><div class="row-sub">Files are tagged on your device and never uploaded.</div></div></div>
+    </div>
+    <div class="cta"><button class="btn btn-secondary btn-danger" onclick="lock()">Lock app</button></div>
+  </div>
+</div>
+
+<!-- PROFILE EDITOR (T7 bottom sheet) -->
+<div class="scrim" id="pscrim">
+  <div class="sheet">
+    <div class="grip"></div>
+    <div class="sheet-head"><h2 id="ptitle">Add <span class="r">location</span></h2><button class="btn btn-ghost btn-sm" onclick="closeProfile()">Cancel</button></div>
+    <div class="card" style="box-shadow:none;border-radius:0">
+      <div class="field"><label>Location name</label><input type="text" id="f-name" placeholder="Clinic or branch name"/></div>
+      <div class="two">
+        <div class="field"><label>Latitude</label><input type="text" id="f-lat" inputmode="decimal" placeholder="9.5863933"/></div>
+        <div class="field"><label>Longitude</label><input type="text" id="f-lng" inputmode="decimal" placeholder="76.5235241"/></div>
+      </div>
+      <div class="field"><label>Address</label><input type="text" id="f-addr" placeholder="Full street address"/></div>
+      <div class="field"><label>Doctor</label><input type="text" id="f-doctor" placeholder="Dr. Name"/></div>
+      <div class="two">
+        <div class="field"><label>Phone</label><input type="text" id="f-phone" placeholder="7907671049"/></div>
+        <div class="field"><label>Copyright</label><input type="text" id="f-copy" placeholder="Clinic name"/></div>
+      </div>
+      <div class="field"><label>Keywords (comma separated)</label><textarea id="f-kw" placeholder="keyword one, keyword two, …"></textarea></div>
+    </div>
+    <div style="padding:16px">
+      <button class="btn btn-primary" id="psave" onclick="saveProfile()">Save location</button>
+      <button class="btn btn-ghost btn-danger" id="pdel" style="margin-top:6px" onclick="delProfile()">Delete location</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════════════
+   CONFIG — paste your Apps Script Web App /exec URL here
+════════════════════════════════════════════════════════════════════ */
+const API_URL = 'PASTE_YOUR_APPS_SCRIPT_EXEC_URL_HERE';
+
+/* ════════ state ════════ */
+let TOKEN=null, PROFILES=[], SELECTED=null, FILES=[];
+
+/* ════════ API (CORS-safe: simple POST, no custom headers) ════════ */
+async function api(action, payload){
+  const body = Object.assign({action}, payload||{});
+  const res = await fetch(API_URL, {
+    method:'POST',
+    body: JSON.stringify(body)          // text/plain → no CORS preflight
+  });
+  if(!res.ok) throw new Error('Network error '+res.status);
+  return res.json();
+}
+
+/* ════════ AUTH ════════ */
+function setT4(id,s){document.getElementById(id).setAttribute('data-s',s);}
+async function doLogin(){
+  const pin=document.getElementById('pin').value.trim();
+  const err=document.getElementById('login-err'), btn=document.getElementById('login-btn');
+  err.textContent='';
+  if(!pin){err.textContent='Enter your PIN.';return;}
+  if(API_URL.indexOf('PASTE_')===0){err.textContent='Set API_URL in index.html first.';return;}
+  btn.disabled=true; setT4('login-t4','b');
+  try{
+    const r=await api('login',{pin});
+    if(r.ok){
+      TOKEN=r.token;
+      document.getElementById('login').style.display='none';
+      document.getElementById('app').classList.add('show');
+      requestAnimationFrame(initSeg);
+      await loadProfiles();
+    } else { err.textContent=r.error||'Login failed.'; }
+  }catch(e){ err.textContent='Error: '+(e.message||e); }
+  btn.disabled=false; setT4('login-t4','a');
+}
+function lock(){
+  TOKEN=null;
+  document.getElementById('app').classList.remove('show');
+  document.getElementById('login').style.display='flex';
+  document.getElementById('pin').value='';
+}
+
+/* ════════ SEGMENTED CONTROL ════════ */
+function initSeg(){ moveSeg(document.querySelector('#seg button.on')); }
+function moveSeg(btn){
+  const ind=document.getElementById('seg-ind');
+  ind.style.width = btn.offsetWidth+'px';
+  ind.style.transform = 'translateX('+(btn.offsetLeft-3)+'px)';
+}
+function goPanel(name,btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('#seg button').forEach(b=>b.classList.remove('on'));
+  document.getElementById('panel-'+name).classList.add('active');
+  btn.classList.add('on'); moveSeg(btn);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+window.addEventListener('resize',()=>{const b=document.querySelector('#seg button.on');if(b)moveSeg(b);});
+
+/* ════════ TOGGLES / CHIPS ════════ */
+function tog(el){el.classList.toggle('on');}
+function on(id){return document.getElementById(id).classList.contains('on');}
+function pick(el,group){document.getElementById(group).querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));el.classList.add('on');}
+function syncResize(){document.getElementById('resize-opts').classList.toggle('hidden',!on('tg-resize'));}
+function syncRatio(){document.getElementById('ratio-block').classList.toggle('hidden',!on('tg-ratio'));}
+
+/* ════════ PROFILES (two-way sync) ════════ */
+async function loadProfiles(){
+  if(!TOKEN) return;
+  try{
+    const r=await api('getProfiles',{token:TOKEN});
+    if(!r.ok) throw new Error(r.error||'Failed');
+    PROFILES=r.profiles||[];
+    if(PROFILES.length && !SELECTED) SELECTED=PROFILES[0].id;
+    renderPicker(); renderList();
+  }catch(e){ note('note','bad','Could not load locations: '+(e.message||e)); }
+}
+function renderPicker(){
+  const box=document.getElementById('picker');
+  if(!PROFILES.length){
+    box.innerHTML='<div class="row"><div class="row-main"><div class="row-title">No systems yet</div><div class="row-sub">Add your first geo-tag system below.</div></div></div>'+
+      '<div class="row prow" onclick="openProfile()"><div class="radio" style="border-style:dashed"></div><div class="row-main"><div class="row-title" style="color:var(--blue)">＋ Add a new system</div><div class="row-sub">Name, GPS, address, keywords</div></div></div>';
+    document.getElementById('sel-detail').classList.add('hidden');
+    return;
+  }
+  let html=PROFILES.map(p=>{
+    const sel=p.id===SELECTED?' sel':'';
+    return '<div class="row prow'+sel+'" onclick="selectP(\''+p.id+'\')"><div class="radio"></div>'+
+           '<div class="row-main"><div class="row-title">'+esc(p.name)+'</div>'+
+           '<div class="row-sub">'+Number(p.lat).toFixed(5)+', '+Number(p.lng).toFixed(5)+'</div></div></div>';
+  }).join('');
+  // always-present "add new system" action row
+  html+='<div class="row prow" onclick="openProfile()"><div class="radio" style="border-style:dashed"></div>'+
+        '<div class="row-main"><div class="row-title" style="color:var(--blue)">＋ Add a new system</div>'+
+        '<div class="row-sub">Store another location, address and keyword set</div></div></div>';
+  box.innerHTML=html;
+  renderSelDetail();
+}
+function renderSelDetail(){
+  const card=document.getElementById('sel-detail');
+  const p=PROFILES.filter(x=>x.id===SELECTED)[0];
+  if(!p){card.classList.add('hidden');return;}
+  card.classList.remove('hidden');
+  document.getElementById('sd-body').innerHTML=
+    '<div class="kv"><span class="k">System</span><span class="v" style="font-weight:600">'+esc(p.name)+'</span></div>'+
+    '<div class="kv"><span class="k">GPS</span><span class="v gps">'+Number(p.lat).toFixed(7)+', '+Number(p.lng).toFixed(7)+'</span></div>'+
+    (p.address?'<div class="kv"><span class="k">Address</span><span class="v">'+esc(p.address)+'</span></div>':'')+
+    (p.doctor?'<div class="kv"><span class="k">Doctor</span><span class="v">'+esc(p.doctor)+'</span></div>':'')+
+    (p.phone?'<div class="kv"><span class="k">Phone</span><span class="v">'+esc(p.phone)+'</span></div>':'')+
+    (p.keywords?'<div class="kv"><span class="k">Keywords</span><span class="v">'+esc(p.keywords.length>120?p.keywords.slice(0,120)+'…':p.keywords)+'</span></div>':'');
+}
+function selectP(id){SELECTED=id;renderPicker();}
+function editSelected(){ if(SELECTED) openProfile(SELECTED); }
+function renderList(){
+  const box=document.getElementById('plist');
+  if(!PROFILES.length){box.innerHTML='<div class="row"><div class="row-main"><div class="row-title">No systems</div><div class="row-sub">Tap “Add a location”.</div></div></div>';return;}
+  box.innerHTML=PROFILES.map(p=>'<div class="row prow" onclick="openProfile(\''+p.id+'\')">'+
+    '<div class="row-main"><div class="row-title">'+esc(p.name)+'</div><div class="row-sub">'+esc(p.address||'')+'</div></div><span class="pill">Edit</span></div>').join('');
+}
+
+let EDIT_ID=null;
+function openProfile(id){
+  EDIT_ID=id||null;
+  const p=PROFILES.filter(x=>x.id===id)[0];
+  document.getElementById('ptitle').innerHTML=p?'Edit <span class="r">location</span>':'Add <span class="r">location</span>';
+  ['name','lat','lng','addr','doctor','phone','copy','kw'].forEach(k=>{});
+  document.getElementById('f-name').value=p?p.name:'';
+  document.getElementById('f-lat').value=p?p.lat:'';
+  document.getElementById('f-lng').value=p?p.lng:'';
+  document.getElementById('f-addr').value=p?p.address:'';
+  document.getElementById('f-doctor').value=p?p.doctor:'';
+  document.getElementById('f-phone').value=p?p.phone:'';
+  document.getElementById('f-copy').value=p?p.copyright:'';
+  document.getElementById('f-kw').value=p?p.keywords:'';
+  document.getElementById('pdel').style.display=p?'flex':'none';
+  document.getElementById('pscrim').classList.add('show');
+}
+function closeProfile(){document.getElementById('pscrim').classList.remove('show');}
+async function saveProfile(){
+  const p={id:EDIT_ID,
+    name:val('f-name'),lat:val('f-lat'),lng:val('f-lng'),address:val('f-addr'),
+    doctor:val('f-doctor'),phone:val('f-phone'),copyright:val('f-copy'),keywords:val('f-kw')};
+  if(!p.name||!p.lat||!p.lng){alert('Name, latitude and longitude are required.');return;}
+  const btn=document.getElementById('psave');btn.disabled=true;btn.textContent='Saving…';
+  try{ await api('saveProfile',{token:TOKEN,profile:JSON.stringify(p)}); closeProfile(); await loadProfiles(); }
+  catch(e){ alert('Save failed: '+(e.message||e)); }
+  btn.disabled=false;btn.textContent='Save location';
+}
+async function delProfile(){
+  if(!EDIT_ID||!confirm('Delete this location?'))return;
+  try{ await api('deleteProfile',{token:TOKEN,id:EDIT_ID}); if(SELECTED===EDIT_ID)SELECTED=null; closeProfile(); await loadProfiles(); }
+  catch(e){ alert('Delete failed: '+(e.message||e)); }
+}
+
+/* ════════ FILE QUEUE ════════ */
+function dzOver(e,id){e.preventDefault();document.getElementById(id||'drop').classList.add('over');}
+function dzLeave(id){document.getElementById(id||'drop').classList.remove('over');}
+function dzDrop(e){e.preventDefault();dzLeave();addFiles(e.dataTransfer.files);}
+function dzDropV(e){e.preventDefault();dzLeave('vdrop');if(e.dataTransfer.files[0])verify(e.dataTransfer.files[0]);}
+function fileType(f){
+  if(/image\/(jpeg|jpg)/i.test(f.type)||/\.(jpg|jpeg)$/i.test(f.name))return'jpg';
+  if(/image\/png/i.test(f.type)||/\.png$/i.test(f.name))return'png';
+  if(/video\/mp4/i.test(f.type)||/\.mp4$/i.test(f.name))return'mp4';
+  return null;
+}
+function addFiles(list){FILES=FILES.concat(Array.from(list).filter(fileType));renderGrid();}
+function clearFiles(){FILES=[];document.getElementById('files').value='';renderGrid();document.getElementById('note').innerHTML='';document.getElementById('prog-card').classList.add('hidden');}
+function renderGrid(){
+  const sum=document.getElementById('summary'),grid=document.getElementById('grid');
+  if(!FILES.length){sum.classList.add('hidden');return;}
+  sum.classList.remove('hidden');
+  const imgs=FILES.filter(f=>fileType(f)!=='mp4').length,vids=FILES.length-imgs;
+  let l=FILES.length+' file'+(FILES.length>1?'s':'');
+  if(imgs&&vids)l+=' · '+imgs+' image'+(imgs>1?'s':'')+' + '+vids+' video'+(vids>1?'s':'');
+  document.getElementById('fcount').textContent=l;
+  grid.innerHTML='';
+  FILES.forEach((f,i)=>{
+    const t=fileType(f);
+    const div=document.createElement('div');div.className='tile';div.id='tile-'+i;
+    const media=t==='mp4'?'<div class="vid">🎬</div>':'<img src="'+URL.createObjectURL(f)+'" alt=""/>';
+    div.innerHTML=media+'<div class="tbadge" id="tb-'+i+'"></div><div class="tile-foot"><div class="tile-name">'+esc(f.name)+'</div></div>';
+    grid.appendChild(div);
+  });
+}
+function tileBadge(i,kind,icon){
+  const b=document.getElementById('tb-'+i);if(!b)return;
+  b.className='tbadge '+kind;b.textContent=icon;
+  requestAnimationFrame(()=>b.classList.add('show'));
+}
+
+/* ════════ RESIZE ════════ */
+function resizeSpec(){
+  if(!on('tg-resize'))return null;
+  const c=document.querySelector('#resize-chips .chip.on');if(!c)return null;
+  if(c.dataset.scale){const s=parseFloat(c.dataset.scale);return s===1?null:{scale:s};}
+  if(c.dataset.w)return{width:parseInt(c.dataset.w,10)};
+  return null;
+}
+
+/* ════════ TAG RUN ════════ */
+function outName(file,index){
+  const base=val('rename'),ext=fileType(file)==='mp4'?'.mp4':'.jpg';
+  if(!base)return 'geotagged_'+file.name.replace(/\s+/g,'_').replace(/\.png$/i,'.jpg');
+  if(on('tg-num'))return base.replace(/\s+/g,'_')+'_'+String(index+1).padStart(3,'0')+ext;
+  return base.replace(/\s+/g,'_')+ext;
+}
+function popNum(done,total){
+  const el=document.getElementById('num');
+  const txt=done+' / '+total;
+  el.innerHTML=txt.split('').map(ch=>ch===' '?' ':'<span class="t2d">'+ch+'</span>').join('');
+}
+async function runTag(){
+  if(!FILES.length){note('note','bad','Add at least one file.');return;}
+  const profile=PROFILES.filter(p=>p.id===SELECTED)[0];
+  if(!profile){note('note','bad','Pick a location first.');return;}
+  const btn=document.getElementById('tag-btn');btn.disabled=true;setT4('tag-t4','b');
+  const card=document.getElementById('prog-card');card.classList.remove('hidden');
+  const bar=document.getElementById('bar');const spec=resizeSpec();
+  let done=0,ok=0,fail=0;
+  for(let i=0;i<FILES.length;i++){
+    const f=FILES[i],t=fileType(f);
+    tileBadge(i,'busy','…');
+    try{
+      if(t==='mp4'){const buf=await readBuf(f);const out=tagMP4(buf,profile);dl(URL.createObjectURL(new Blob([out],{type:'video/mp4'})),outName(f,i));}
+      else{const durl=await readURL(f);const tagged=await tagImage(durl,profile,spec);dl(tagged,outName(f,i));}
+      tileBadge(i,'ok','✓');ok++;
+    }catch(e){tileBadge(i,'err','!');fail++;console.error(f.name,e);}
+    done++;bar.style.width=Math.round(done/FILES.length*100)+'%';popNum(done,FILES.length);
+    if(t==='mp4')await sleep(120);
+  }
+  note('note',fail?'info':'ok','✓ '+ok+' file'+(ok!==1?'s':'')+' tagged and downloaded'+(fail?' · '+fail+' failed':'')+'.');
+  btn.disabled=false;setT4('tag-t4','a');
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   IMAGE TAGGER — JPG direct · PNG→JPG · optional resize
+   UserComment: UNICODE header + UTF-8 (full character support)
+════════════════════════════════════════════════════════════════════ */
+function tagImage(dataURL,p,spec){
+  return new Promise((resolve,reject)=>{
+    const canvasNeeded=dataURL.startsWith('data:image/png')||!!spec;
+    function applyExif(jpegURL){
+      try{
+        const lat=Number(p.lat),lng=Number(p.lng);
+        const name=p.name||'',addr=p.address||'',doc=p.doctor||'',ph=p.phone||'',copy=p.copyright||'',kw=p.keywords||'';
+        const kwSemi=kw.split(',').map(k=>k.trim()).filter(Boolean).join('; ');
+        const desc=name+'\n'+addr+'\nGPS: '+lat+', '+lng+'\n'+doc+'\nPhone: '+ph;
+        const toDMS=d=>{const a=Math.abs(d),D=Math.floor(a),mf=(a-D)*60,M=Math.floor(mf);return[[D,1],[M,1],[Math.round(((mf-M)*60)*10000),10000]];};
+        const toXP=s=>{const b=[];for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);b.push(c&255,(c>>8)&255);}b.push(0,0);return b;};
+        const toUC=s=>{const h=[85,78,73,67,79,68,69,0];const e=new TextEncoder().encode(s);const o=new Uint8Array(8+e.length);o.set(h,0);o.set(e,8);return Array.from(o);};
+        const ex={'0th':{},'Exif':{},'GPS':{},'1st':{},'thumbnail':null};
+        ex['0th'][piexif.ImageIFD.ImageDescription]=desc;
+        ex['0th'][piexif.ImageIFD.Artist]=doc;
+        ex['0th'][piexif.ImageIFD.Copyright]=copy;
+        ex['0th'][piexif.ImageIFD.Software]='Wise GeoTag';
+        ex['0th'][piexif.ImageIFD.XPTitle]=toXP(name);
+        ex['0th'][piexif.ImageIFD.XPComment]=toXP(addr+' | Phone: '+ph);
+        ex['0th'][piexif.ImageIFD.XPKeywords]=toXP(kwSemi);
+        ex['0th'][piexif.ImageIFD.XPAuthor]=toXP(doc);
+        ex['0th'][piexif.ImageIFD.XPSubject]=toXP(name);
+        ex['Exif'][piexif.ExifIFD.UserComment]=toUC(kwSemi);
+        ex['GPS'][piexif.GPSIFD.GPSLatitudeRef]=lat>=0?'N':'S';
+        ex['GPS'][piexif.GPSIFD.GPSLatitude]=toDMS(lat);
+        ex['GPS'][piexif.GPSIFD.GPSLongitudeRef]=lng>=0?'E':'W';
+        ex['GPS'][piexif.GPSIFD.GPSLongitude]=toDMS(lng);
+        ex['GPS'][piexif.GPSIFD.GPSAltitudeRef]=0;
+        resolve(piexif.insert(piexif.dump(ex),jpegURL));
+      }catch(e){reject(e);}
+    }
+    if(canvasNeeded){
+      const img=new Image();
+      img.onload=()=>{
+        let w=img.naturalWidth,h=img.naturalHeight;
+        if(spec){if(spec.scale){w=Math.round(w*spec.scale);h=Math.round(h*spec.scale);}
+          else if(spec.width&&img.naturalWidth>spec.width){h=Math.round(h*(spec.width/w));w=spec.width;}}
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+        applyExif(c.toDataURL('image/jpeg',0.95));
+      };
+      img.onerror=()=>reject(new Error('Image load failed'));
+      img.src=dataURL;
+    } else applyExif(dataURL);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   MP4 TAGGER — moov/udta injection + stco/co64 offset correction
+════════════════════════════════════════════════════════════════════ */
+function tagMP4(arrayBuffer,p){
+  const lat=Number(p.lat),lng=Number(p.lng);
+  const name=p.name||'',addr=p.address||'',doc=p.doctor||'',ph=p.phone||'',copy=p.copyright||'',kw=p.keywords||'';
+  const kwSemi=kw.split(',').map(k=>k.trim()).filter(Boolean).join('; ');
+  const gps=(lat>=0?'+':'')+lat.toFixed(4)+(lng>=0?'+':'')+lng.toFixed(4)+'/';
+  const enc=new TextEncoder();
+  function qt(t4,str){const s=enc.encode(str);const b=new Uint8Array(12+s.length);const dv=new DataView(b.buffer);
+    dv.setUint32(0,b.length,false);for(let i=0;i<4;i++)b[4+i]=t4.charCodeAt(i);dv.setUint16(8,s.length,false);dv.setUint16(10,0,false);b.set(s,12);return b;}
+  function cat(a){const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let p=0;a.forEach(x=>{o.set(x,p);p+=x.length;});return o;}
+  function r4(a,o){return String.fromCharCode(a[o],a[o+1],a[o+2],a[o+3]);}
+  const CONT={moov:1,trak:1,mdia:1,minf:1,stbl:1,edts:1,moof:1,traf:1,udta:1};
+  function fix(data,delta){
+    if(!delta)return;const dv=new DataView(data.buffer,data.byteOffset,data.byteLength);let pos=0;
+    while(pos+8<=data.length){let sz=dv.getUint32(pos,false);if(!sz)sz=data.length-pos;if(sz<8)break;const tp=r4(data,pos+4);
+      if(tp==='stco'){const c=dv.getUint32(pos+12,false);for(let i=0;i<c;i++){const o=pos+16+i*4;if(o+4<=data.length)dv.setUint32(o,dv.getUint32(o,false)+delta,false);}}
+      else if(tp==='co64'){const c=dv.getUint32(pos+12,false);for(let i=0;i<c;i++){const o=pos+16+i*8;if(o+8<=data.length){const lo=dv.getUint32(o+4,false),sum=lo+delta,carry=sum>0xFFFFFFFF?1:0;dv.setUint32(o+4,sum>>>0,false);dv.setUint32(o,dv.getUint32(o,false)+carry,false);}}}
+      else if(CONT[tp])fix(data.subarray(pos+8,Math.min(pos+sz,data.length)),delta);
+      pos+=sz;}
+  }
+  const src=new Uint8Array(arrayBuffer),sv=new DataView(arrayBuffer);
+  let off=0,mS=-1,mE=-1,dS=-1;
+  while(off+8<=src.length){let sz=sv.getUint32(off,false);if(sz===1)sz=sv.getUint32(off+8,false)*0x100000000+sv.getUint32(off+12,false);if(!sz)sz=src.length-off;const tp=r4(src,off+4);if(tp==='moov'&&mS===-1){mS=off;mE=off+sz;}if(tp==='mdat'&&dS===-1)dS=off;off+=sz;}
+  if(mS===-1)throw new Error('Not a valid MP4 (no moov).');
+  const inner=src.slice(mS+8,mE),iv=new DataView(inner.buffer,inner.byteOffset,inner.byteLength);
+  let bp=0,uS=-1,uE=-1;
+  while(bp+8<=inner.length){const sz=iv.getUint32(bp,false)||inner.length-bp;if(r4(inner,bp+4)==='udta'){uS=bp;uE=bp+sz;break;}bp+=sz;}
+  const stripped=uS!==-1?cat([inner.slice(0,uS),inner.slice(uE)]):inner.slice();
+  const body=cat([qt('\u00A9xyz',gps),qt('\u00A9nam',name),qt('\u00A9cmt',kwSemi),qt('\u00A9ART',doc),qt('\u00A9lyr',addr+' | Phone: '+ph),qt('\u00A9cpy',copy)]);
+  const newU=8+body.length;
+  const ni=new Uint8Array(stripped.length+newU);ni.set(stripped,0);const uo=stripped.length;
+  new DataView(ni.buffer).setUint32(uo,newU,false);ni[uo+4]=0x75;ni[uo+5]=0x64;ni[uo+6]=0x74;ni[uo+7]=0x61;ni.set(body,uo+8);
+  const delta=(8+ni.length)-(mE-mS);
+  if(dS!==-1&&mS<dS&&delta)fix(ni,delta);
+  const nm=new Uint8Array(8+ni.length);new DataView(nm.buffer).setUint32(0,nm.length,false);nm[4]=0x6D;nm[5]=0x6F;nm[6]=0x6F;nm[7]=0x76;nm.set(ni,8);
+  return cat([src.slice(0,mS),nm,src.slice(mE)]);
+}
+
+/* ════════ VERIFY ════════ */
+function verify(file){
+  const t=fileType(file);
+  document.getElementById('vres').classList.add('hidden');
+  document.getElementById('vload').classList.remove('hidden');
+  function r4(a,o){return String.fromCharCode(a[o],a[o+1],a[o+2],a[o+3]);}
+  setTimeout(async ()=>{
+    let rows=[];
+    try{
+      if(!t)throw new Error('Unsupported file.');
+      if(t==='mp4'){
+        const buf=await readBuf(file),src=new Uint8Array(buf),sv=new DataView(buf);
+        let off=0,mS=-1,mE=-1;
+        while(off+8<=src.length){const sz=sv.getUint32(off,false)||src.length-off;if(r4(src,off+4)==='moov'){mS=off;mE=off+sz;break;}off+=sz;}
+        if(mS===-1)throw new Error('No moov atom.');
+        const inner=src.slice(mS+8,mE),iv=new DataView(inner.buffer,inner.byteOffset,inner.byteLength);let p=0,uS=-1,uE=-1;
+        while(p+8<=inner.length){const sz=iv.getUint32(p,false)||inner.length-p;if(r4(inner,p+4)==='udta'){uS=p;uE=p+sz;break;}p+=sz;}
+        if(uS===-1)throw new Error('No udta — file not geotagged.');
+        rows.push(['File',file.name+' ('+fmtSize(file.size)+')',false]);
+        const udta=inner.slice(uS+8,uE),uv=new DataView(udta.buffer,udta.byteOffset,udta.byteLength);let q=0;
+        const LBL={'\u00A9xyz':'GPS (©xyz)','\u00A9nam':'Title','\u00A9cmt':'Keywords','\u00A9ART':'Doctor','\u00A9lyr':'Address','\u00A9cpy':'Copyright'};
+        while(q+12<=udta.length){const sz=uv.getUint32(q,false)||udta.length-q;const tp=r4(udta,q+4),len=uv.getUint16(q+8,false),end=q+12+len;
+          if(end<=udta.length&&len>0){const v=new TextDecoder('utf-8').decode(udta.slice(q+12,end));rows.push([LBL[tp]||tp,v,tp==='\u00A9xyz']);
+            if(tp==='\u00A9xyz'){const m=v.match(/([+-]\d+\.\d+)([+-]\d+\.\d+)/);if(m)rows.push(['Map','https://maps.google.com/?q='+m[1]+','+m[2],false,true]);}}
+          if(sz<=0)break;q+=sz;}
+        if(rows.length<=1)throw new Error('udta has no readable tags.');
+      } else {
+        const durl=await readURL(file);let ex;try{ex=piexif.load(durl);}catch(e){throw new Error('No EXIF in image.');}
+        const g=ex['GPS'],i0=ex['0th'],exf=ex['Exif'];
+        rows.push(['File',file.name+' ('+fmtSize(file.size)+')',false]);
+        if(g&&g[piexif.GPSIFD.GPSLatitude]){
+          const la=dms(g[piexif.GPSIFD.GPSLatitude],g[piexif.GPSIFD.GPSLatitudeRef]);
+          const lo=dms(g[piexif.GPSIFD.GPSLongitude],g[piexif.GPSIFD.GPSLongitudeRef]);
+          rows.push(['Latitude',la.toFixed(7)+' '+g[piexif.GPSIFD.GPSLatitudeRef],true]);
+          rows.push(['Longitude',lo.toFixed(7)+' '+g[piexif.GPSIFD.GPSLongitudeRef],true]);
+          rows.push(['Map','https://maps.google.com/?q='+la.toFixed(7)+','+lo.toFixed(7),false,true]);
+        } else throw new Error('No GPS in EXIF.');
+        if(i0[piexif.ImageIFD.Artist])rows.push(['Artist',i0[piexif.ImageIFD.Artist],false]);
+        if(i0[piexif.ImageIFD.Copyright])rows.push(['Copyright',i0[piexif.ImageIFD.Copyright],false]);
+        if(exf&&exf[piexif.ExifIFD.UserComment]){const raw=new Uint8Array(exf[piexif.ExifIFD.UserComment]);const txt=new TextDecoder('utf-8').decode(raw.slice(8));rows.push(['Keywords',txt.length>300?txt.slice(0,300)+'…':txt,false]);}
+      }
+      document.getElementById('vrows').innerHTML=rows.map(r=>{
+        const v=r[3]?'<a href="'+esc(r[1])+'" target="_blank">Open in Google Maps ↗</a>':'<span class="v'+(r[2]?' gps':'')+'">'+esc(r[1])+'</span>';
+        return '<div class="kv"><span class="k">'+esc(r[0])+'</span>'+v+'</div>';
+      }).join('');
+      document.getElementById('vres').classList.remove('hidden');
+    }catch(e){
+      document.getElementById('vrows').innerHTML='<div class="kv"><span class="v" style="color:var(--red)">⚠️ '+esc(e.message||e)+'</span></div>';
+      document.getElementById('vres').classList.remove('hidden');
+    }
+    document.getElementById('vload').classList.add('hidden');
+  },50);
+}
+function dms(d,ref){const v=d[0][0]/d[0][1]+d[1][0]/d[1][1]/60+d[2][0]/d[2][1]/3600;return(ref==='S'||ref==='W')?-v:v;}
+
+/* ════════ RATIO PROMPT ════════ */
+function copyRatio(){
+  const c=document.querySelector('#ratio-chips .chip.on'),ratio=c?c.dataset.r:'1:1';
+  const p=PROFILES.filter(x=>x.id===SELECTED)[0],loc=p?p.name:'the clinic';
+  const prompt='Reframe this photo to a '+ratio+' aspect ratio for social media. Keep the main subject centred and fully visible. '+
+    'Extend (outpaint) the background naturally to fill the new canvas — match lighting, colours and perspective so the edit is seamless. '+
+    'Do not stretch or distort the subject. Context: this image is for '+loc+', a homeopathy clinic in Kottayam, Kerala. '+
+    'Output a clean, professional, photo-realistic result at '+ratio+'.';
+  navigator.clipboard.writeText(prompt).then(()=>note('note','ok','Reframe prompt copied. Paste it into Nano Banana or ChatGPT with your image.'))
+    .catch(()=>note('note','info',prompt));
+}
+
+/* ════════ HELPERS ════════ */
+function val(id){return document.getElementById(id).value.trim();}
+function readURL(f){return new Promise((r,j)=>{const x=new FileReader();x.onload=e=>r(e.target.result);x.onerror=()=>j(new Error('read failed'));x.readAsDataURL(f);});}
+function readBuf(f){return new Promise((r,j)=>{const x=new FileReader();x.onload=e=>r(e.target.result);x.onerror=()=>j(new Error('read failed'));x.readAsArrayBuffer(f);});}
+function dl(href,name){const a=document.createElement('a');a.href=href;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);}
+function fmtSize(b){return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(1)+' MB';}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function note(id,kind,msg){document.getElementById(id).innerHTML='<div class="note '+kind+'">'+esc(msg)+'</div>';}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+</script>
+</body>
+</html>
